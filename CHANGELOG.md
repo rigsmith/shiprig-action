@@ -1,5 +1,17 @@
 # shiprig-action
 
+## 0.9.0
+
+### Minor Changes
+
+- [#62](https://github.com/rigsmith/shiprig-action/pull/62) [`e388b3a`](https://github.com/rigsmith/shiprig-action/commit/e388b3a0e8adb46d25f2237b2495e16abb03047f) - A `nuget-user` input (on the root action and the publish sub-action) sets `NUGET_USER` for shiprig, so NuGet trusted publishing needs no login step: with `id-token: write` and no `dotnet.auth`, shiprig 1.30.1 trades the job's OIDC token for a NuGet API key itself, and only when a .NET package is due. An empty `nuget-user` leaves a `NUGET_USER` the workflow set alone. The README now opens with the shortest working workflow (trusted publishing to npm and nuget.org) and documents the nuget.org setup: the trusted publishing policy names the repository and the workflow file, `NUGET_USER` is the account the policy belongs to, packages go to nuget.org's v3 URL when no `packageSource` is set, and projects with `IsPackable` false aren't released.
+- [#61](https://github.com/rigsmith/shiprig-action/pull/61) [`8800169`](https://github.com/rigsmith/shiprig-action/commit/88001698897eba3601d5a33730e87d0eec0b2108) - Add a `shiprig-config` input (JSON or YAML, shaped like a unified `shiprig.jsonc`) to the action and every sub-action that runs shiprig, passed to shiprig as `SHIPRIG_CONFIG`. A repository with no shiprig config now runs on shiprig's defaults. Both need shiprig 1.30.0 or later.
+
+### Patch Changes
+
+- [#60](https://github.com/rigsmith/shiprig-action/pull/60) [`d4b0e4d`](https://github.com/rigsmith/shiprig-action/commit/d4b0e4d7005382d4001ec3bc42504bf99f954cfa) - A release published by a run on a later commit than the version PR's merge (a `workflow_dispatch` run started after the merge's own run failed, say) now posts the "released in" comments too. The action looked for consumed changesets only in the run's own commit, which removed none, so it found nothing to comment on. It now finds the release commit as the one that added the released version's changelog entry, and reads the changesets that commit consumed.
+- [#58](https://github.com/rigsmith/shiprig-action/pull/58) [`cd355ad`](https://github.com/rigsmith/shiprig-action/commit/cd355ad27e3f8b7ccc331247151b262fdf9b0d0c) - A private package, or one in the changeset config's `ignore` list, may now have no `version` (an experiment folder's `package.json`, say). The action used to fail on it with "reported a package with no version"; it now leaves it out of everything that versions, tags or releases. A public, unignored package with no version is still an error.
+
 ## 0.8.3
 
 ### Patch Changes
