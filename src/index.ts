@@ -27,6 +27,7 @@ import {
   getRequiredInput,
   throwOnRemovedCommitModeInput,
   throwOnRenamedInputs,
+  useNugetUser,
 } from "./utils.ts";
 
 try {
@@ -43,6 +44,7 @@ try {
 async function main() {
   await requireShiprig();
   const cwd = getOptionalInput("cwd") || process.cwd();
+  useNugetUser(getOptionalInput("nuget-user"));
 
   throwOnRenamedInputs({
     publish: "publish-script",

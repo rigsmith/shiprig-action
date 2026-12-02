@@ -131,6 +131,15 @@ export function getOptionalInput(name: string) {
   return core.getInput(name) || undefined;
 }
 
+/**
+ * Hands the `nuget-user` input to shiprig as NUGET_USER, the nuget.org account
+ * its trusted publishing exchange is for. An empty input leaves a NUGET_USER
+ * the workflow set alone.
+ */
+export function useNugetUser(user: string | undefined) {
+  if (user) process.env.NUGET_USER = user;
+}
+
 export function getRequiredInput(name: string) {
   // it's just a small utility wrapper, mainly introduced for usage parity with our custom `getOptionalInput`
   // note: `core.getBooleanInput` gets used directly as it already normalizes the return value nicely
