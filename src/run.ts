@@ -11,6 +11,7 @@ import {
 } from "@actions/exec";
 import { context } from "@actions/github";
 import semver from "semver";
+import { gitRoot } from "./config.ts";
 import type { GitHub } from "./github.ts";
 import type { Octokit } from "./octokit.ts";
 import { commentReleasedPrs as commentReleasedPrsOn } from "./releasedComments.ts";
@@ -533,6 +534,7 @@ export async function runPublish({
       })
     : releases;
   if (commentReleasedPrs && pushGitTags && commented.length) {
+    const root = await gitRoot(cwd);
     await commentReleasedPrsOn({
       octokit,
       sha: context.sha,
@@ -549,6 +551,14 @@ export async function runPublish({
             // No heading for this version: the rest of the changelog is
             // older releases, whose PRs this one didn't ship.
             notes: entry.found ? entry.content : undefined,
+            changelog: {
+              // git's separator, whatever the platform's
+              path: path
+                .relative(root, pkg.changelog)
+                .split(path.sep)
+                .join("/"),
+              section: pkg.changelogSection,
+            },
           };
         }),
       ),

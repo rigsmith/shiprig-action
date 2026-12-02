@@ -56,6 +56,8 @@ let mockedGithubMethods = {
     getCommit: vi.fn(() =>
       Promise.resolve({ data: { parents: [{ sha: "parent" }], files: [] } }),
     ),
+    // A changelog's history, where the release commit is looked for: none.
+    listCommits: vi.fn((_: { path: string }) => Promise.resolve({ data: [] })),
   },
   git: {
     getRef: vi.fn(),
@@ -1179,6 +1181,18 @@ describe("publish comments on the released pull requests", () => {
       if (commentReleasedPrs) {
         expect(mockedGithubMethods.repos.getCommit).toHaveBeenCalledWith(
           expect.objectContaining({ ref: github.context.sha }),
+        );
+        // That commit consumed no changesets, so the release commit is looked
+        // for in each changelog's history, by its path in the repository.
+        expect(
+          mockedGithubMethods.repos.listCommits.mock.calls.map(
+            ([arg]) => arg.path,
+          ),
+        ).toEqual(
+          expect.arrayContaining([
+            "packages/pkg-a/CHANGELOG.md",
+            "crates/crate-b/CHANGELOG.md",
+          ]),
         );
       } else {
         expect(mockedGithubMethods.repos.getCommit).not.toHaveBeenCalled();
