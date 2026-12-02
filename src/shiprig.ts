@@ -294,7 +294,10 @@ function tooOld(what: string, err: unknown): Error {
 /**
  * Every discovered package, in every ecosystem, as shiprig sees it. Discovery
  * is shiprig's (ecosystem adapters, overlays, ignore and private handling), so
- * this stands in for upstream's npm-only workspace lookup.
+ * this stands in for upstream's npm-only workspace lookup. A private or
+ * ignored package with no version (an experiment folder's package.json) is
+ * left out: it never releases, and everything that reads this list needs a
+ * version.
  */
 export async function listPackages(cwd: string): Promise<ShiprigPackage[]> {
   let output: ExecOutput;
@@ -323,14 +326,8 @@ export async function listPackages(cwd: string): Promise<ShiprigPackage[]> {
       `\`shiprig packages list --json\` has no "packages" list:\n${output.stdout}`,
     );
   }
-  for (const p of parsed.packages) {
-    for (const field of [
-      "name",
-      "version",
-      "ecosystem",
-      "dir",
-      "changelog",
-    ] as const) {
+  const packages = parsed.packages.filter((p) => {
+    for (const field of ["name", "ecosystem", "dir", "changelog"] as const) {
       if (typeof p?.[field] !== "string" || p[field].trim() === "") {
         throw new Error(
           `\`shiprig packages list --json\` reported a package with no ${field}: ${JSON.stringify(p)}`,
@@ -344,9 +341,15 @@ export async function listPackages(cwd: string): Promise<ShiprigPackage[]> {
         );
       }
     }
-  }
+    if (typeof p.version === "string" && p.version.trim() !== "") return true;
+    // shiprig reports a versionless package with version "".
+    if (p.private || p.ignored) return false;
+    throw new Error(
+      `\`shiprig packages list --json\` reported a package with no version: ${JSON.stringify(p)}`,
+    );
+  });
   const root = await workspaceRoot(cwd);
-  return parsed.packages.map((p) => ({
+  return packages.map((p) => ({
     ...p,
     dir: path.resolve(root, p.dir),
     changelog: path.resolve(root, p.changelog),
