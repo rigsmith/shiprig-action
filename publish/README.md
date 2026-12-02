@@ -6,7 +6,7 @@ With `pack-dir-artifact-id`, it downloads the directory [pack](../pack/README.md
 
 ## Requirements
 
-- Needs repo checked out and **shiprig ≥ 1.21.0** on `PATH` (or at `$SHIPRIG_BIN`); checked before anything runs
+- Needs repo checked out and **shiprig ≥ 1.21.0** (≥ 1.30.0 without a shiprig config, or for `shiprig-config`) on `PATH` (or at `$SHIPRIG_BIN`); checked before anything runs
 - [Job permissions][job-permissions]:
   - `contents: write`: to push the git tags and create GitHub releases
   - `pull-requests: write`: to comment "released in" on the pull requests
@@ -33,6 +33,7 @@ With `pack-dir-artifact-id`, it downloads the directory [pack](../pack/README.md
 | `push-git-tags`          | Whether to create git tags after publish. If `create-github-releases` is set to `true`, this option will also always be `true`. Defaults to `true`. Can also be set as `pushGitTags` in `shiprig-action.jsonc`; this input wins over the file.                                                                                                                                                                                                                                  |
 | `release-notes-fallback` | What a GitHub release does when its package's CHANGELOG has no entry for the version. `error` (the default): the run fails before the publish script runs, naming each package, so nothing is published. `generate`: the release gets notes GitHub generates from the merged pull requests. `skip`: no release is created. Either of the last two warns instead of failing. Can also be set as `releaseNotesFallback` in `shiprig-action.jsonc`; this input wins over the file. |
 | `cwd`                    | The working directory to run shiprig (or the custom script) in. Defaults to the root of the repository.                                                                                                                                                                                                                                                                                                                                                                         |
+| `shiprig-config`         | shiprig settings for this run, in place of config files in the repository: JSON or YAML shaped like a unified `shiprig.jsonc` (release settings at the top level, changeset settings under `changeset`). Passed to shiprig as SHIPRIG_CONFIG, so custom scripts see them too. Either half beside a repository config of the same kind is an error. Without either, shiprig runs on its defaults. Needs shiprig 1.30.0 or later.                                                 |
 
 | Outputs              | Description                                                                                                                                                                                                                                         |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

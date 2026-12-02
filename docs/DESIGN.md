@@ -68,6 +68,22 @@ Every row is done. Rows 1–6 and 8: the rigsmith side shipped in shiprig
 - **Prerelease state fails closed.** Only a missing `pre.json` means "not in
   prerelease". An unreadable or malformed file, an unknown mode, or a blank tag is
   an error, never a silent normal release or a `( )` in the PR title.
+- **shiprig's config can come from the workflow, and is optional.** The
+  `shiprig-config` input (JSON or YAML, shaped like a unified `shiprig.jsonc`:
+  release settings at the top level, changeset settings under `changeset`)
+  goes to shiprig as `SHIPRIG_CONFIG`. shiprig treats each half as one more
+  source of its kind, so either half beside a repo config of the same kind is
+  an error naming both. The action always sets `SHIPRIG_CONFIG_DEFAULT={}`
+  (unless the job set it), which shiprig uses only where neither the repo nor
+  the input has a config of that kind, so an unconfigured repo runs on
+  defaults, as does one given only release settings. Both are env vars so
+  custom scripts see them too, and config resolution stays shiprig's. The input
+  needs shiprig 1.30.0, checked by version before it's set (a source build is
+  checked by `shiprig config path --json`, which an older one lacks); that
+  call also fails on a conflict or a value shiprig can't parse. It's named
+  `shiprig-config`, and is an input only, so it isn't confused with
+  `shiprig-action.jsonc`, the action's own settings (rigsmith track
+  FOX-Q35F60).
 - **Upstream's own release workflow** (`publish.yml`) is limited to
   `changesets/action`, so it can't publish upstream's action from this repo.
 

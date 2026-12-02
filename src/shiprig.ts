@@ -21,6 +21,7 @@ import {
   type ExecOptions as ActionsExecOptions,
   type ExecOutput,
 } from "@actions/exec";
+import { parse as parseYaml } from "yaml";
 
 const execFileAsync = promisify(execFile);
 
@@ -38,6 +39,9 @@ export const MIN_SHIPRIG_VERSION = "1.21.0";
  * releases instead.
  */
 export const FORGE_RELEASE_SHIPRIG_VERSION = "1.27.0";
+
+/** The first shiprig that reads SHIPRIG_CONFIG / SHIPRIG_CONFIG_DEFAULT. */
+export const MIN_SHIPRIG_CONFIG_VERSION = "1.30.0";
 
 /** The shiprig binary: $SHIPRIG_BIN when set, else `shiprig` on PATH. */
 export function shiprigBin(): string {
@@ -57,6 +61,106 @@ export function getExecOutputShiprig(
   options?: ExecOptions,
 ): Promise<ExecOutput> {
   return getExecOutput(shiprigBin(), args, options as ActionsExecOptions);
+}
+
+/**
+ * The `shiprig-config` input as the JSON shiprig takes in SHIPRIG_CONFIG. Text
+ * that starts with `{` is JSON(C) and goes through as written, for shiprig to
+ * parse (comments and all); anything else is read as YAML and must be a
+ * mapping. Blank means no input.
+ */
+export function configInputToJson(
+  text: string | undefined,
+): string | undefined {
+  const trimmed = text?.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("{")) return trimmed;
+  let value: unknown;
+  try {
+    value = parseYaml(trimmed);
+  } catch (err) {
+    throw new Error(`The 'shiprig-config' input is not valid JSON or YAML`, {
+      cause: err,
+    });
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(
+      `The 'shiprig-config' input must be a mapping of shiprig settings, like shiprig.jsonc`,
+    );
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * Hands shiprig its settings through the environment, so the action's own
+ * shiprig calls and the version and publish scripts all see the same config.
+ *
+ * The `shiprig-config` input has shiprig.jsonc's shape: release settings at
+ * the top level, changeset settings under `changeset`. It goes in
+ * SHIPRIG_CONFIG, and shiprig refuses each half beside a repo config of the
+ * same kind. A shiprig older than MIN_SHIPRIG_CONFIG_VERSION would ignore it
+ * without a word, so it fails here first; then `shiprig config path --json`
+ * is asked, which fails on that conflict or a value it can't parse. A source
+ * build has no version to compare, and the probe alone tells: an older one
+ * has no --json.
+ * SHIPRIG_CONFIG_DEFAULT is `{}` either way: shiprig's defaults, used only
+ * where neither the repo nor the input has a config of that kind, so an
+ * unconfigured repo still releases, as does one given only release settings.
+ */
+export async function applyShiprigConfig(
+  input: string | undefined,
+  cwd: string,
+): Promise<void> {
+  const json = configInputToJson(input);
+  process.env.SHIPRIG_CONFIG_DEFAULT ??= "{}";
+  if (json === undefined) return;
+  if (process.env.SHIPRIG_CONFIG) {
+    throw new Error(
+      "Both the 'shiprig-config' input and a SHIPRIG_CONFIG environment variable are set: use one.",
+    );
+  }
+  const tooOld = (found: string) =>
+    new Error(
+      `The 'shiprig-config' input needs shiprig ${MIN_SHIPRIG_CONFIG_VERSION} or later, which reads SHIPRIG_CONFIG; ` +
+        `found ${found}, which would ignore it. Install a newer shiprig, or move the settings into the repo.`,
+    );
+  const version = await shiprigVersion();
+  if (
+    !version.startsWith("source build") &&
+    !atLeast(version, MIN_SHIPRIG_CONFIG_VERSION)
+  ) {
+    throw tooOld(
+      SEMVER.test(version) ? `shiprig ${version}` : "an older shiprig",
+    );
+  }
+  process.env.SHIPRIG_CONFIG = json;
+  const probe = await getExecOutputShiprig(["config", "path", "--json"], {
+    cwd,
+    ignoreReturnCode: true,
+    silent: true,
+  });
+  const output = probe.stderr || probe.stdout;
+  if (probe.exitCode !== 0) {
+    if (/unknown flag/i.test(output))
+      throw tooOld(`a source build (${version})`);
+    throw new Error(`shiprig refused the 'shiprig-config' input:\n${output}`);
+  }
+  let origins: unknown;
+  try {
+    origins = JSON.parse(probe.stdout);
+  } catch {
+    origins = undefined;
+  }
+  if (
+    typeof origins !== "object" ||
+    origins === null ||
+    !("changeset" in origins) ||
+    !("release" in origins)
+  ) {
+    throw tooOld(
+      `a shiprig (${version}) whose \`config path --json\` isn't the origins object`,
+    );
+  }
 }
 
 /** One package as `shiprig packages list --json` reports it, paths made absolute. */
@@ -475,8 +579,14 @@ export async function readReleasePlan(
     silent: true,
   });
   if (status.exitCode !== 0) {
+    const output = status.stderr || status.stdout;
+    // Only a shiprig too old for SHIPRIG_CONFIG_DEFAULT still says this.
+    const hint = output.includes("not set up here yet")
+      ? "\nThis shiprig needs a config in the repo: run `shiprig init`, or install " +
+        `shiprig ${MIN_SHIPRIG_CONFIG_VERSION} or later, which runs on its defaults without one.`
+      : "";
     throw new Error(
-      `\`shiprig status\` exited with code ${status.exitCode}:\n${status.stderr || status.stdout}`,
+      `\`shiprig status\` exited with code ${status.exitCode}:\n${output}${hint}`,
     );
   }
   let raw: string;

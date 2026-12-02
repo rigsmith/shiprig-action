@@ -11,7 +11,7 @@ It requires the repo to be checked out, and will automatically fetch the PR head
 ## Requirements
 
 - Needs repo checked out
-- **shiprig ≥ 1.21.0** on `PATH` (or at `$SHIPRIG_BIN`), as for the [root action](../README.md#installing-shiprig); checked before anything runs
+- **shiprig ≥ 1.21.0** (≥ 1.30.0 without a shiprig config, or for `shiprig-config`) on `PATH` (or at `$SHIPRIG_BIN`), as for the [root action](../README.md#installing-shiprig); checked before anything runs
 - [Job permissions][job-permissions]: _none_
 - [Workflow triggers][workflow-triggers]:
   - [`pull_request`][trigger-pull-request]
@@ -36,7 +36,9 @@ It requires the repo to be checked out, and will automatically fetch the PR head
 
 <!-- api-start -->
 
-Inputs: _none_
+| Inputs           | Description                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shiprig-config` | shiprig settings for this run, in place of config files in the repository: JSON or YAML shaped like a unified `shiprig.jsonc` (release settings at the top level, changeset settings under `changeset`). Passed to shiprig as SHIPRIG_CONFIG, so custom scripts see them too. Either half beside a repository config of the same kind is an error. Without either, shiprig runs on its defaults. Needs shiprig 1.30.0 or later. |
 
 | Outputs               | Description                                                                                                                                                                                                                                                                                              |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

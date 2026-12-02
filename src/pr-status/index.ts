@@ -1,6 +1,7 @@
 import * as core from "@actions/core";
 import * as github from "@actions/github";
-import { requireShiprig } from "../shiprig.ts";
+import { applyShiprigConfig, requireShiprig } from "../shiprig.ts";
+import { getOptionalInput } from "../utils.ts";
 import { getCommentMessage } from "./message.ts";
 
 try {
@@ -11,6 +12,7 @@ try {
 
 async function main() {
   await requireShiprig();
+  await applyShiprigConfig(getOptionalInput("shiprig-config"), process.cwd());
   const context = github.context.payload.pull_request;
   if (!context) {
     throw new Error(
