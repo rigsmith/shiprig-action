@@ -52,6 +52,9 @@ importers:
       tinyexec:
         specifier: ^1.3.1
         version: 1.3.1
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@changesets/changelog-github':
         specifier: ^1.0.1
@@ -63,8 +66,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@rigsmith/shiprig':
-        specifier: 1.28.0
-        version: 1.28.0
+        specifier: 1.30.0
+        version: 1.30.0
       '@tsconfig/node24':
         specifier: ^24.0.5
         version: 24.0.5
@@ -89,9 +92,6 @@ importers:
       vitest:
         specifier: ^5.0.1
         version: 5.0.1(@types/node@26.6.1)(vite@8.2.0)
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
 
 packages:
 
@@ -465,38 +465,38 @@ packages:
   '@protobuf-ts/runtime@2.11.1':
     resolution: {integrity: sha512-KuDaT1IfHkugM2pyz+FwiY80ejWrkH1pAtOBOZFuR6SXEFTsnb/jiQWQ1rCIrcKx2BtyxnxW6BWwsVSA/Ie+WQ==}
 
-  '@rigsmith/shiprig-darwin-arm64@1.28.0':
-    resolution: {integrity: sha512-lf4eqDytme6bX9eFABcO++YGZD393VbF9DSD3FU9evw7ZNdE1kHx8Rm1WW3qNuuTH1C7eabCRZhZy8E8HqxcKw==}
+  '@rigsmith/shiprig-darwin-arm64@1.30.0':
+    resolution: {integrity: sha512-/IUl11vUj5k5DVDiMFLRP2r7BoEzqDwJxz+UmXZGXUGCI5dwkTytA4R3wcfPI/5Zu6bn8OUEFJwmBm+AsAp5NQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@rigsmith/shiprig-darwin-x64@1.28.0':
-    resolution: {integrity: sha512-7eKsL+GiOpmZIrzFzIDmfMSQWCP0O900yDYGKSUG7WVBfPruw2+qJ00/7DMccBdRr4+x8ISZEVsgq3wh3/3bjg==}
+  '@rigsmith/shiprig-darwin-x64@1.30.0':
+    resolution: {integrity: sha512-XNWxMYGTOqN5luXUGpFRPiihfp6Xyjre0/Irkx5V64hdcVTPmFjM/Dg5IZtTcd8bvy2TZjHoriG/qmK7QUiHFQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@rigsmith/shiprig-linux-arm64@1.28.0':
-    resolution: {integrity: sha512-fqxXe2SS5MR1JqTpiefU1ETgFMznjdWOTetUErYqhewkFTJUFJSejGyqS68pPU9Pqiy6eRE5LPQUCzGFugEt3w==}
+  '@rigsmith/shiprig-linux-arm64@1.30.0':
+    resolution: {integrity: sha512-aj77TCes52ig8wAdG016D3PW2DwwnDIfI6L2GM1klNyYD4Wv3CXy8idoP5mkIxPXfngH3bz5JHDXNlFc3kyilA==}
     cpu: [arm64]
     os: [linux]
 
-  '@rigsmith/shiprig-linux-x64@1.28.0':
-    resolution: {integrity: sha512-kQfzxH82mwjnxZdivZo9+xGsvQrlr611Utim3LLWpKmyWE5rTHCh5lCmSkqzBByLy3JT9cyHO7jh5jNW75yUyA==}
+  '@rigsmith/shiprig-linux-x64@1.30.0':
+    resolution: {integrity: sha512-Sf2R6k3V+SNPKd0TP2vkRqHs68xPh5lpF/2kZ4/J0PjfgLDj5pPmXRWPIOLHcpLhiUbe8ZAIQ6aDj6D4b2sD8g==}
     cpu: [x64]
     os: [linux]
 
-  '@rigsmith/shiprig-win32-arm64@1.28.0':
-    resolution: {integrity: sha512-z4+vi0pOzugORqnPgJW93JTTpcdeU74k3WAV1MGvrDVmk3y164ix3LmGlN3KZIIzqEmOQJR4ElcmoLjShyWZ7Q==}
+  '@rigsmith/shiprig-win32-arm64@1.30.0':
+    resolution: {integrity: sha512-IeSU3TU435hM+JIAiU9ynjFSlGpaFmYjbcrzSFxSvozsj3XJdk75PfOI+ENgl+K2YMOarI0VpYFXO+yJfyCQeQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@rigsmith/shiprig-win32-x64@1.28.0':
-    resolution: {integrity: sha512-rRzkCu/49tpxvxrMjeyt9ruGxGcJM/bqSveEtl06qItO8TKTil3C9qQdULY5pdYo282ZmRbMiCuDD3oCfZ/oyg==}
+  '@rigsmith/shiprig-win32-x64@1.30.0':
+    resolution: {integrity: sha512-mIOivOmggCmsP8gZdMkRfN2TMeDb+nu6gb5hjI4gOLyWh87nw4DkxTnlKrgbrLz/fU8fqep4UL2E0Y2LZqGXZQ==}
     cpu: [x64]
     os: [win32]
 
-  '@rigsmith/shiprig@1.28.0':
-    resolution: {integrity: sha512-UZqchUtg1XbGzG0gLlekT8GN/yFbNPy4C4zwgNSPhiMWWNxKeIZl5FfHExNN4Du1Eeo61gAr/l8RP6m0So15mw==}
+  '@rigsmith/shiprig@1.30.0':
+    resolution: {integrity: sha512-F6UdHGoXQDp75176BVpXoMz8CWxKDiAB0MCgrN6dzMP0QySnvefJ6RNTQSPaEsVZzX3hT1MmbO3ubJKtZ7XbHw==}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.2.9':
@@ -1827,32 +1827,32 @@ snapshots:
 
   '@protobuf-ts/runtime@2.11.1': {}
 
-  '@rigsmith/shiprig-darwin-arm64@1.28.0':
+  '@rigsmith/shiprig-darwin-arm64@1.30.0':
     optional: true
 
-  '@rigsmith/shiprig-darwin-x64@1.28.0':
+  '@rigsmith/shiprig-darwin-x64@1.30.0':
     optional: true
 
-  '@rigsmith/shiprig-linux-arm64@1.28.0':
+  '@rigsmith/shiprig-linux-arm64@1.30.0':
     optional: true
 
-  '@rigsmith/shiprig-linux-x64@1.28.0':
+  '@rigsmith/shiprig-linux-x64@1.30.0':
     optional: true
 
-  '@rigsmith/shiprig-win32-arm64@1.28.0':
+  '@rigsmith/shiprig-win32-arm64@1.30.0':
     optional: true
 
-  '@rigsmith/shiprig-win32-x64@1.28.0':
+  '@rigsmith/shiprig-win32-x64@1.30.0':
     optional: true
 
-  '@rigsmith/shiprig@1.28.0':
+  '@rigsmith/shiprig@1.30.0':
     optionalDependencies:
-      '@rigsmith/shiprig-darwin-arm64': 1.28.0
-      '@rigsmith/shiprig-darwin-x64': 1.28.0
-      '@rigsmith/shiprig-linux-arm64': 1.28.0
-      '@rigsmith/shiprig-linux-x64': 1.28.0
-      '@rigsmith/shiprig-win32-arm64': 1.28.0
-      '@rigsmith/shiprig-win32-x64': 1.28.0
+      '@rigsmith/shiprig-darwin-arm64': 1.30.0
+      '@rigsmith/shiprig-darwin-x64': 1.30.0
+      '@rigsmith/shiprig-linux-arm64': 1.30.0
+      '@rigsmith/shiprig-linux-x64': 1.30.0
+      '@rigsmith/shiprig-win32-arm64': 1.30.0
+      '@rigsmith/shiprig-win32-x64': 1.30.0
 
   '@rolldown/binding-android-arm-eabi@1.2.9':
     optional: true

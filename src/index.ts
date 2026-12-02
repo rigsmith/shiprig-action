@@ -9,6 +9,7 @@ import {
   runVersion,
 } from "./run.ts";
 import {
+  applyShiprigConfig,
   hasChangesetFiles,
   readReleasePlan,
   requireShiprig,
@@ -55,6 +56,7 @@ async function main() {
     createGithubReleases: "create-github-releases",
   });
   throwOnRemovedCommitModeInput();
+  await applyShiprigConfig(getOptionalInput("shiprig-config"), cwd);
 
   const githubToken = getRequiredInput("github-token");
   if (process.env.GITHUB_TOKEN && process.env.GITHUB_TOKEN !== githubToken) {

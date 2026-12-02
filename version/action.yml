@@ -53,6 +53,13 @@ inputs:
   cwd:
     description: "The working directory to run shiprig (or the custom script) in. Defaults to the root of the repository."
     required: false
+  shiprig-config:
+    description: >
+      shiprig settings for this run, in place of config files in the repository: JSON or YAML shaped like a unified
+      `shiprig.jsonc` (release settings at the top level, changeset settings under `changeset`). Passed to shiprig as
+      SHIPRIG_CONFIG, so custom scripts see them too. Either half beside a repository config of the same kind is an
+      error. Without either, shiprig runs on its defaults. Needs shiprig 1.30.0 or later.
+    required: false
 outputs:
   pr-number:
     description: The pull request number that was created or updated (with separate-pull-requests, the first group's)

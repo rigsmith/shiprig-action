@@ -4,7 +4,7 @@ import * as core from "@actions/core";
 import { loadConfig, resolveSetting } from "../config.ts";
 import { GitHub } from "../github.ts";
 import { runPublish } from "../run.ts";
-import { requireShiprig } from "../shiprig.ts";
+import { applyShiprigConfig, requireShiprig } from "../shiprig.ts";
 import {
   downloadArtifact,
   getOptionalInput,
@@ -35,6 +35,7 @@ async function main() {
         "packed files with `shiprig publish --from-pack-dir`.",
     );
   }
+  await applyShiprigConfig(getOptionalInput("shiprig-config"), cwd);
   // Each setting: the workflow's input, else shiprig-action.jsonc, else the
   // default here.
   const config = await loadConfig(cwd);

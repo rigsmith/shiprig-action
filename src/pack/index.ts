@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import artifact from "@actions/artifact";
 import * as core from "@actions/core";
-import { execShiprig, requireShiprig } from "../shiprig.ts";
+import { execShiprig, applyShiprigConfig, requireShiprig } from "../shiprig.ts";
 import { downloadArtifact, getOptionalInput } from "../utils.ts";
 
 try {
@@ -15,6 +15,7 @@ try {
 async function main() {
   await requireShiprig();
   const cwd = getOptionalInput("cwd") || process.cwd();
+  await applyShiprigConfig(getOptionalInput("shiprig-config"), cwd);
 
   const publishPlanArtifactId = getOptionalInput("publish-plan-artifact-id");
 

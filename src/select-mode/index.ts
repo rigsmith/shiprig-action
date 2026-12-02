@@ -2,7 +2,7 @@ import path from "node:path";
 import artifact from "@actions/artifact";
 import * as core from "@actions/core";
 import { loadConfig, resolveSetting } from "../config.ts";
-import { requireShiprig } from "../shiprig.ts";
+import { applyShiprigConfig, requireShiprig } from "../shiprig.ts";
 import { getOptionalInput } from "../utils.ts";
 import { getMode } from "./mode.ts";
 
@@ -15,6 +15,7 @@ try {
 async function main() {
   await requireShiprig();
   const cwd = getOptionalInput("cwd") || process.cwd();
+  await applyShiprigConfig(getOptionalInput("shiprig-config"), cwd);
 
   const config = await loadConfig(cwd);
   const result = await getMode(cwd, resolveSetting(config, "releaseAs"));

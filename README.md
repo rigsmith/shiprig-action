@@ -26,8 +26,16 @@ release from conventional commits instead of, or as well as, changeset files.
   the version before doing anything, and an older shiprig fails with the
   minimum named. GitHub releases come from `shiprig forge-release`, in shiprig
   1.27.0 and later; with an older shiprig the action creates one release per
-  package itself, and warns. NuGet trusted publishing with `nuget-user` needs
-  shiprig 1.31.0 (see [nuget.org](#nuget)).
+  package itself, and warns. Running without a shiprig config, and the
+  `shiprig-config` input, need shiprig 1.30.0 or later. NuGet trusted publishing with `nuget-user`
+  needs shiprig 1.31.0 (see [nuget.org](#nuget)).
+- A shiprig config is optional. shiprig reads one from `.changeset/config.json`
+  or anywhere else it looks (a root `changerig.json`, or a `changeset` key in
+  `shiprig.jsonc` or `.rig.json`), or the workflow can pass the settings (see
+  [shiprig settings in the workflow](#shiprig-settings-in-the-workflow)). With
+  neither, shiprig runs on its defaults: changeset files, plain changelogs.
+  shiprig before 1.30.0 stops with "not set up here yet" instead; give that
+  one a config with `shiprig init`.
 - The repository checked out with enough history for shiprig to find its last
   release tags (`fetch-depth: 0` is simplest).
 - [Job permissions][job-permissions]:
@@ -328,6 +336,9 @@ keeps its settings in `release-please-config.json`:
   default.
 - It's separate from shiprig's own release-pipeline config
   (`release.jsonc` / `shiprig.jsonc`), which configures `shiprig release`.
+  shiprig's settings go in its own files or the `shiprig-config` input (see
+  [shiprig settings in the workflow](#shiprig-settings-in-the-workflow)), not
+  here.
 
 The root action and the `version` and `publish` sub-actions all read it.
 
@@ -345,6 +356,37 @@ conventional commits (`feat:`, `fix:`, `feat!:`) instead of changeset files, set
 
 `both` takes changeset files and commits together. Nothing changes in the
 workflow: the action asks shiprig what's pending either way.
+
+### shiprig settings in the workflow
+
+Instead of shiprig's config files, the `shiprig-config` input carries the same
+settings, as JSON or YAML, in the shape of a unified `shiprig.jsonc`: release
+settings at the top level, changeset settings (what `.changeset/config.json`
+holds) under `changeset`:
+
+```yaml
+- uses: rigsmith/shiprig-action@v0
+  with:
+    shiprig-config: |
+      changeset:
+        versioning:
+          source: commits
+        changelog: github
+```
+
+Text that starts with `{` is read as JSON (comments allowed, as in
+`shiprig.jsonc`); anything else as YAML. The action passes it to shiprig as the
+`SHIPRIG_CONFIG` environment variable, so a custom `version-script` or
+`publish-script` runs with the same settings. Every sub-action that runs
+shiprig takes the same input. It's an input only: `shiprig-action.jsonc` holds
+the action's own settings, not shiprig's.
+
+Each half is checked against the repository on its own: changeset settings in
+the input beside a changeset config in the repository are an error naming both,
+and so are release settings beside a release config. Changeset settings in the
+input and a release config in the repository (or the other way round) work
+together. The input needs shiprig 1.30.0 or later; with an older one the
+action stops rather than ignore the input.
 
 ### Prereleases
 
@@ -528,6 +570,7 @@ message change: `chore: release 1.2.0` rather than `Version Packages`. Set
 | `push-with-git-cli`      | Whether to use the Git CLI instead of the GitHub API to push release commits and tags. Defaults to `false`. When using the GitHub API, commits and tags are signed using GitHub's GPG key and attributed to the user or app that owns the `github-token`. Can also be set as `pushWithGitCli` in `shiprig-action.jsonc`; this input wins over the file.                                                                                                                                                                                                     |
 | `nuget-user`             | The nuget.org account (user or organization) that owns your .NET packages, for NuGet trusted publishing. The action sets it as `NUGET_USER` for shiprig, which then trades the job's OIDC token for a short-lived NuGet API key when a .NET package is due to publish (needs `id-token: write` and shiprig 1.31.0 or later). Defaults to a `NUGET_USER` the workflow sets; empty leaves that one alone.                                                                                                                                                     |
 | `cwd`                    | The working directory to run shiprig in. Defaults to the root of the repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `shiprig-config`         | shiprig settings for this run, in place of config files in the repository: JSON or YAML shaped like a unified `shiprig.jsonc` (release settings at the top level, changeset settings under `changeset`). Passed to shiprig as SHIPRIG_CONFIG, so custom scripts see them too. Either half beside a repository config of the same kind is an error. Without either, shiprig runs on its defaults. Needs shiprig 1.30.0 or later.                                                                                                                             |
 
 | Outputs              | Description                                                                                                                                                                                                                               |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
