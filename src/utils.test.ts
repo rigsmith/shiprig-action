@@ -5,6 +5,7 @@ import {
   getChangelogEntry,
   sortTheThings,
   throwOnRemovedCommitModeInput,
+  useNugetUser,
 } from "./utils.ts";
 
 let changelog = `# @keystone-alpha/email
@@ -121,5 +122,26 @@ test.each([
   (inputName, value, replacement) => {
     vi.stubEnv(`INPUT_${inputName.toUpperCase()}`, value);
     expect(() => throwOnRemovedCommitModeInput()).toThrow(replacement);
+  },
+);
+
+test("nuget-user sets NUGET_USER for shiprig", () => {
+  vi.stubEnv("NUGET_USER", undefined);
+  useNugetUser("acme");
+  expect(process.env.NUGET_USER).toBe("acme");
+});
+
+test("nuget-user overrides a NUGET_USER the workflow set", () => {
+  vi.stubEnv("NUGET_USER", "from-env");
+  useNugetUser("acme");
+  expect(process.env.NUGET_USER).toBe("acme");
+});
+
+test.each([undefined, ""])(
+  "an empty nuget-user (%j) leaves the workflow's NUGET_USER alone",
+  (input) => {
+    vi.stubEnv("NUGET_USER", "from-env");
+    useNugetUser(input);
+    expect(process.env.NUGET_USER).toBe("from-env");
   },
 );

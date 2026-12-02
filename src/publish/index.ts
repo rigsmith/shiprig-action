@@ -9,6 +9,7 @@ import {
   downloadArtifact,
   getOptionalInput,
   getRequiredInput,
+  useNugetUser,
 } from "../utils.ts";
 
 try {
@@ -20,6 +21,7 @@ try {
 async function main() {
   await requireShiprig();
   const cwd = getOptionalInput("cwd") || process.cwd();
+  useNugetUser(getOptionalInput("nuget-user"));
 
   const githubToken = getRequiredInput("github-token");
   const script = getOptionalInput("script");

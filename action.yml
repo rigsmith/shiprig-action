@@ -96,6 +96,14 @@ inputs:
       GitHub's GPG key and attributed to the user or app that owns the `github-token`.
       Can also be set as `pushWithGitCli` in `shiprig-action.jsonc`; this input wins over the file.
     required: false
+  nuget-user:
+    description: >
+      The nuget.org account (user or organization) that owns your .NET packages, for NuGet
+      trusted publishing. The action sets it as `NUGET_USER` for shiprig, which then trades the
+      job's OIDC token for a short-lived NuGet API key when a .NET package is due to publish
+      (needs `id-token: write` and shiprig 1.31.0 or later). Defaults to a `NUGET_USER` the
+      workflow sets; empty leaves that one alone.
+    required: false
   cwd:
     description: "The working directory to run shiprig in. Defaults to the root of the repository."
     required: false
