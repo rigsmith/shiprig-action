@@ -8,7 +8,7 @@ This action selects the mode to run a release workflow, on shiprig:
 
 ## Requirements
 
-- Needs repo checked out (with its tags, for the publish plan) and **shiprig ≥ 1.21.0** on `PATH` (or at `$SHIPRIG_BIN`); checked before anything runs
+- Needs repo checked out (with its tags, for the publish plan) and **shiprig ≥ 1.21.0** (≥ 1.30.0 without a shiprig config, or for `shiprig-config`) on `PATH` (or at `$SHIPRIG_BIN`); checked before anything runs
 - [Job permissions][job-permissions]: _none_
 - [Workflow triggers][workflow-triggers]: _any_
 
@@ -21,9 +21,10 @@ This action selects the mode to run a release workflow, on shiprig:
 
 <!-- api-start -->
 
-| Inputs | Description                                                                             |
-| ------ | --------------------------------------------------------------------------------------- |
-| `cwd`  | The working directory to execute Changesets in. Defaults to the root of the repository. |
+| Inputs           | Description                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cwd`            | The working directory to execute Changesets in. Defaults to the root of the repository.                                                                                                                                                                                                                                                                                                                                         |
+| `shiprig-config` | shiprig settings for this run, in place of config files in the repository: JSON or YAML shaped like a unified `shiprig.jsonc` (release settings at the top level, changeset settings under `changeset`). Passed to shiprig as SHIPRIG_CONFIG, so custom scripts see them too. Either half beside a repository config of the same kind is an error. Without either, shiprig runs on its defaults. Needs shiprig 1.30.0 or later. |
 
 | Outputs                    | Description                                                                  |
 | -------------------------- | ---------------------------------------------------------------------------- |

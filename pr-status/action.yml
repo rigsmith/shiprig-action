@@ -3,7 +3,14 @@ description: Generate the changesets status in PRs
 runs:
   using: node24
   main: ../dist/pr-status.js
-inputs: {}
+inputs:
+  shiprig-config:
+    description: >
+      shiprig settings for this run, in place of config files in the repository: JSON or YAML shaped like a unified
+      `shiprig.jsonc` (release settings at the top level, changeset settings under `changeset`). Passed to shiprig as
+      SHIPRIG_CONFIG, so custom scripts see them too. Either half beside a repository config of the same kind is an
+      error. Without either, shiprig runs on its defaults. Needs shiprig 1.30.0 or later.
+    required: false
 outputs:
   comment-body:
     description: The generated comment body to present the changesets status in PRs.

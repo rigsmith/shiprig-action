@@ -2,7 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  applyShiprigConfig,
   atLeast,
+  configInputToJson,
   hasChangesetFiles,
   listPackages,
   readChangelog,
@@ -178,6 +180,158 @@ describe("listPackages fails closed", () => {
     await expect(listPackages(fixture.path)).rejects.toThrow(
       /no "packages" list/,
     );
+  });
+});
+
+describe("configInputToJson", () => {
+  it("treats a blank input as none", () => {
+    expect(configInputToJson(undefined)).toBeUndefined();
+    expect(configInputToJson("  \n")).toBeUndefined();
+  });
+
+  it("passes JSON(C) through for shiprig to parse", () => {
+    const jsonc =
+      '{\n  // commits only\n  "changeset": { "versioning": { "source": "commits" } },\n}';
+    expect(configInputToJson(`\n${jsonc}\n`)).toBe(jsonc);
+  });
+
+  it("turns a YAML mapping into JSON", () => {
+    expect(
+      JSON.parse(
+        configInputToJson(
+          "changeset:\n  versioning:\n    source: commits\n  changelog: github\n",
+        )!,
+      ),
+    ).toEqual({
+      changeset: { versioning: { source: "commits" }, changelog: "github" },
+    });
+  });
+
+  it("refuses YAML that isn't a mapping", () => {
+    expect(() => configInputToJson("- a\n- b\n")).toThrow(/must be a mapping/);
+    expect(() => configInputToJson("commits")).toThrow(/must be a mapping/);
+    expect(() => configInputToJson("a: [b\n")).toThrow(
+      /not valid JSON or YAML/,
+    );
+  });
+});
+
+describe("applyShiprigConfig", () => {
+  const origins = JSON.stringify({
+    changeset: "SHIPRIG_CONFIG",
+    release: null,
+  });
+
+  // A shiprig that reports `version` and otherwise prints `answer` (exiting
+  // with `code`), recording the arguments and the SHIPRIG_CONFIG it was run
+  // with.
+  async function fakeShiprig(answer: string, code = 0, version = "1.30.0") {
+    const fixture = await workspace({
+      answer,
+      "fake-shiprig":
+        '#!/bin/sh\ndir="$(dirname "$0")"\n' +
+        `if [ "$1" = "--version" ]; then echo '${version}'; exit 0; fi\n` +
+        'printf \'%s\' "$*" > "$dir/args"\n' +
+        'printf \'%s\' "$SHIPRIG_CONFIG" > "$dir/seen"\n' +
+        `cat "$dir/answer"\nexit ${code}\n`,
+    });
+    await fs.chmod(path.join(fixture.path, "fake-shiprig"), 0o755);
+    vi.stubEnv("SHIPRIG_BIN", path.join(fixture.path, "fake-shiprig"));
+    vi.stubEnv("SHIPRIG_CONFIG", undefined);
+    vi.stubEnv("SHIPRIG_CONFIG_DEFAULT", undefined);
+    return fixture;
+  }
+
+  it("falls back to shiprig's defaults without an input", async () => {
+    await using fixture = await fakeShiprig(origins);
+    await applyShiprigConfig(undefined, fixture.path);
+    expect(process.env.SHIPRIG_CONFIG_DEFAULT).toBe("{}");
+    expect(process.env.SHIPRIG_CONFIG).toBeUndefined();
+  });
+
+  it("leaves a SHIPRIG_CONFIG_DEFAULT the job already set", async () => {
+    await using fixture = await fakeShiprig(origins);
+    vi.stubEnv(
+      "SHIPRIG_CONFIG_DEFAULT",
+      '{"changeset":{"changelog":"github"}}',
+    );
+    await applyShiprigConfig(undefined, fixture.path);
+    expect(process.env.SHIPRIG_CONFIG_DEFAULT).toBe(
+      '{"changeset":{"changelog":"github"}}',
+    );
+  });
+
+  it("passes the input as SHIPRIG_CONFIG once shiprig confirms it reads it", async () => {
+    await using fixture = await fakeShiprig(origins);
+    await applyShiprigConfig(
+      "changeset:\n  versioning:\n    source: commits\n",
+      fixture.path,
+    );
+    const json = '{"changeset":{"versioning":{"source":"commits"}}}';
+    expect(process.env.SHIPRIG_CONFIG).toBe(json);
+    expect(await fs.readFile(path.join(fixture.path, "seen"), "utf8")).toBe(
+      json,
+    );
+    expect(await fs.readFile(path.join(fixture.path, "args"), "utf8")).toBe(
+      "config path --json",
+    );
+  });
+
+  it("keeps the default beside an input, for the half the input leaves out", async () => {
+    await using fixture = await fakeShiprig(origins);
+    await applyShiprigConfig('{"vars":{}}', fixture.path);
+    expect(process.env.SHIPRIG_CONFIG_DEFAULT).toBe("{}");
+  });
+
+  it("refuses a shiprig release older than 1.30.0 before asking it anything", async () => {
+    await using fixture = await fakeShiprig(origins, 0, "1.29.0");
+    await expect(
+      applyShiprigConfig('{"steps":{}}', fixture.path),
+    ).rejects.toThrow(
+      /needs shiprig 1\.30\.0 or later[\s\S]*found shiprig 1\.29\.0/,
+    );
+    expect(process.env.SHIPRIG_CONFIG).toBeUndefined();
+    await expect(fs.access(path.join(fixture.path, "args"))).rejects.toThrow();
+  });
+
+  it("refuses a source build without --json, which would ignore the input", async () => {
+    await using fixture = await fakeShiprig(
+      'Error: unknown flag: --json\nRun "shiprig config path --help"',
+      1,
+      "source build · 2026-12-01",
+    );
+    await expect(
+      applyShiprigConfig('{"steps":{}}', fixture.path),
+    ).rejects.toThrow(
+      /needs shiprig 1\.30\.0 or later[\s\S]*found a source build/,
+    );
+  });
+
+  it("stops when the answer isn't the origins object", async () => {
+    await using fixture = await fakeShiprig("/repo/.changeset/config.json");
+    await expect(
+      applyShiprigConfig('{"steps":{}}', fixture.path),
+    ).rejects.toThrow(/needs shiprig 1\.30\.0 or later/);
+  });
+
+  it("stops when shiprig refuses it, as it does beside a repo config", async () => {
+    await using fixture = await fakeShiprig(
+      "more than one changeset config",
+      1,
+    );
+    await expect(
+      applyShiprigConfig('{"changeset":{}}', fixture.path),
+    ).rejects.toThrow(
+      /refused the 'shiprig-config' input[\s\S]*more than one changeset config/,
+    );
+  });
+
+  it("refuses an input on top of a SHIPRIG_CONFIG from the job", async () => {
+    await using fixture = await fakeShiprig(origins);
+    vi.stubEnv("SHIPRIG_CONFIG", "{}");
+    await expect(
+      applyShiprigConfig('{"changeset":{}}', fixture.path),
+    ).rejects.toThrow(/Both the 'shiprig-config' input and a SHIPRIG_CONFIG/);
   });
 });
 
