@@ -242,8 +242,12 @@ async function releaseCommit(
             await readAt(octokit, path, commit.sha),
             section,
           );
-        } catch {
-          text = undefined; // not there yet
+        } catch (err) {
+          // Only a missing file means the entry isn't there yet; any other
+          // failure (a rate limit, a 5xx) gives up on this package's search
+          // rather than stopping at the wrong commit.
+          if ((err as { status?: number }).status !== 404) throw err;
+          text = undefined;
         }
         if (text !== undefined && getChangelogEntry(text, r.version).found) {
           newest = commit.sha;

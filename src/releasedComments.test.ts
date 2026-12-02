@@ -537,7 +537,10 @@ describe("releases from commits (no changesets consumed)", () => {
 // The version PR merged at "release", and the run started on "later", a
 // commit after it that removed no changesets. The changelog's own commits,
 // newest first, are `changelogCommits`, each with its text.
-function laterRunGitHub(changelogCommits: [string, string][]) {
+function laterRunGitHub(
+  changelogCommits: [string, string][],
+  failRead?: string, // a changelog commit whose read fails with a 500
+) {
   const CHANGELOG = "packages/widgets/CHANGELOG.md";
   const created: { pr: number; body: string }[] = [];
   const getCommit = vi.fn(async ({ ref }: { ref: string }) => ({
@@ -558,12 +561,17 @@ function laterRunGitHub(changelogCommits: [string, string][]) {
         getCommit,
         getContent: async ({ path, ref }) => {
           let text: string | undefined;
+          if (path === CHANGELOG && ref === failRead) {
+            throw Object.assign(new Error("Server Error"), { status: 500 });
+          }
           if (path === CHANGELOG) {
             text = changelogCommits.find(([sha]) => sha === ref)?.[1];
           } else if (ref === "parent-of-release") {
             text = cs('"widgets": minor');
           }
-          if (text === undefined) throw new Error("Not Found");
+          if (text === undefined) {
+            throw Object.assign(new Error("Not Found"), { status: 404 });
+          }
           return { data: { content: Buffer.from(text).toString("base64") } };
         },
         listCommits: async ({ path, per_page }) => ({
@@ -658,6 +666,37 @@ describe("a run on a later commit than the release (started by hand)", () => {
     expect(created).toHaveLength(0);
     expect(getCommit).not.toHaveBeenCalledWith(
       expect.objectContaining({ ref: "release" }),
+    );
+  });
+
+  it("gives up, rather than guessing, when a changelog read fails", async () => {
+    // Reading "release" fails; taking that as "no entry" would stop the walk
+    // at "typo-fix", a commit that consumed nothing.
+    const { octokit, created, getCommit, released } = laterRunGitHub(
+      [
+        ["typo-fix", "# widgets\n\n## 1.2.0\n\n- A feature (fixed typo)\n"],
+        ["release", "# widgets\n\n## 1.2.0\n\n- A feature\n"],
+        ["older", "# widgets\n\n## 1.1.0\n\n- Older\n"],
+      ],
+      "release",
+    );
+
+    const commented = await commentReleasedPrs({
+      octokit,
+      sha: "later",
+      released: [released],
+      serverUrl: SERVER,
+    });
+
+    expect(commented).toEqual([]);
+    expect(created).toHaveLength(0);
+    expect(getCommit).not.toHaveBeenCalledWith(
+      expect.objectContaining({ ref: "typo-fix" }),
+    );
+    expect(core.warning).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Couldn't find the commit that released widgets@1.2.0: Server Error",
+      ),
     );
   });
 
