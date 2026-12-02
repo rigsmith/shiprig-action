@@ -66,6 +66,25 @@ describe("readReleasePlan", () => {
   });
 });
 
+describe("listPackages", () => {
+  it("leaves out a private package with no version, as shiprig reports it", async () => {
+    await using fixture = await workspace({
+      "package.json": JSON.stringify({
+        name: "root",
+        private: true,
+        workspaces: ["packages/*", "experiments/*"],
+      }),
+      "experiments/js/package.json": JSON.stringify({
+        name: "experiment",
+        private: true,
+      }),
+    });
+    expect((await listPackages(fixture.path)).map((p) => p.name)).toEqual([
+      "pkg-a",
+    ]);
+  });
+});
+
 describe("listPackages fails closed", () => {
   async function withPackagesJson(json: unknown) {
     const fixture = await workspace({
@@ -108,6 +127,35 @@ describe("listPackages fails closed", () => {
     await using fixture = await withPackagesJson({
       packages: [{ ...good, version: "   " }],
     });
+    await expect(listPackages(fixture.path)).rejects.toThrow(
+      "reported a package with no version",
+    );
+  });
+
+  it.each([
+    ["private", { private: true }],
+    ["ignored", { ignored: true }],
+  ])("leaves out a %s package with no version", async (_, flag) => {
+    const experiment = {
+      ...good,
+      name: "experiment",
+      dir: "experiments/js",
+      changelog: "experiments/js/CHANGELOG.md",
+      ...flag,
+    };
+    for (const version of [undefined, null, "", "  "]) {
+      await using fixture = await withPackagesJson({
+        packages: [good, { ...experiment, version }],
+      });
+      expect((await listPackages(fixture.path)).map((p) => p.name)).toEqual([
+        "pkg-a",
+      ]);
+    }
+  });
+
+  it("throws on a public, unignored package with no version field", async () => {
+    const { version: _, ...noVersion } = good;
+    await using fixture = await withPackagesJson({ packages: [noVersion] });
     await expect(listPackages(fixture.path)).rejects.toThrow(
       "reported a package with no version",
     );
