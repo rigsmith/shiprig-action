@@ -372,11 +372,20 @@ export async function readChangelog(
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw err;
   }
-  if (!pkg.changelogSection) return text;
+  return changelogSection(text, pkg.changelogSection);
+}
+
+/**
+ * A changelog's text, or with `section` only that `# <section>` part of a
+ * shared one; undefined when it has no such section.
+ */
+export function changelogSection(
+  text: string,
+  section: string | undefined,
+): string | undefined {
+  if (!section) return text;
   const lines = text.split("\n");
-  const start = lines.findIndex(
-    (line) => line.trimEnd() === `# ${pkg.changelogSection}`,
-  );
+  const start = lines.findIndex((line) => line.trimEnd() === `# ${section}`);
   if (start < 0) return undefined;
   const end = lines.findIndex((line, i) => i > start && /^# /.test(line));
   return lines.slice(start, end < 0 ? undefined : end).join("\n");

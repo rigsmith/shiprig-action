@@ -96,7 +96,7 @@ export async function findConfig(
   };
 }
 
-async function gitRoot(cwd: string): Promise<string> {
+export async function gitRoot(cwd: string): Promise<string> {
   try {
     const { stdout } = await getExecOutput(
       "git",

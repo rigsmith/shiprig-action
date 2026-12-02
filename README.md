@@ -173,9 +173,10 @@ named. A release from conventional commits consumes no changesets; there the
 pull requests are the ones each package's changelog section references
 (`changelog-github` links them, `changelog-git` names their commits), and the
 default changelog references none. Re-runs don't comment twice, and a comment that fails only warns: the
-release has already gone out. The comments come from the version PR's merge
-commit, so they're posted by the run for that merge (or a re-run of it); a
-run started by hand on a later commit publishes without commenting. It needs Pull requests (write) on the token, as
+release has already gone out. The changesets are read from the version PR's
+merge commit. A run on a later commit (one started by hand after the merge's
+own run failed, say) reads the commit that added the released version's
+changelog entry instead, so it comments the same way. It needs Pull requests (write) on the token, as
 the workflow above has. Turn it off with `comment-released-prs: false` (or
 `commentReleasedPrs` in `shiprig-action.jsonc`).
 

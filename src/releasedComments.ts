@@ -1,5 +1,7 @@
 import * as core from "@actions/core";
 import { context } from "@actions/github";
+import { changelogSection } from "./shiprig.ts";
+import { getChangelogEntry } from "./utils.ts";
 
 // "Released in" comments: after a release, each pull request whose changeset
 // shipped gets one comment naming the package versions it went out in, as
@@ -14,6 +16,10 @@ export type ReleasedPackage = {
   // This version's changelog section, for releases that consumed no
   // changesets (versioning.source: commits).
   notes?: string;
+  // Its changelog, repository-relative, and its section of a shared one: how
+  // a run on a later commit than the release (one started by hand) finds the
+  // release commit.
+  changelog?: { path: string; section?: string };
 };
 
 // The parts of Octokit this uses, so tests can stand one in.
@@ -75,8 +81,11 @@ const CHANGESET = /(^|\/)\.changeset\/[^/]+\.md$/;
 
 /**
  * Comments on each pull request whose changeset the release at `sha` (the
- * version PR's merge) consumed. Returns the pull requests commented on. Never
- * throws: the release has already gone out, so a failure here is a warning.
+ * version PR's merge) consumed. A run on a later commit, such as one started
+ * by hand after the merge's own run failed, consumed nothing itself; then the
+ * release commit is the one that added the released version's changelog
+ * entry. Returns the pull requests commented on. Never throws: the release
+ * has already gone out, so a failure here is a warning.
  */
 export async function commentReleasedPrs({
   octokit,
@@ -91,27 +100,18 @@ export async function commentReleasedPrs({
 }): Promise<number[]> {
   const repo = context.repo;
   try {
-    // The commit's files come a page at a time; a release in a big monorepo
-    // can remove more changesets than fit on one.
-    let parent: string | undefined;
-    const files: { filename: string; status?: string }[] = [];
-    for (let page = 1; ; page++) {
-      const { data } = await octokit.rest.repos.getCommit({
-        ...repo,
-        ref: sha,
-        per_page: 100,
-        page,
-      });
-      parent ??= data.parents[0]?.sha;
-      files.push(...(data.files ?? []));
-      if ((data.files ?? []).length < 100) break;
+    let releaseSha = sha;
+    let { parent, consumed } = await consumedBy(octokit, sha);
+    if (consumed.length === 0) {
+      const found = await releaseCommit(octokit, sha, released);
+      if (found !== undefined && found !== sha) {
+        core.info(
+          `${sha.slice(0, 7)} consumed no changesets; reading ${found.slice(0, 7)}, which added the released version's changelog entry.`,
+        );
+        releaseSha = found;
+        ({ parent, consumed } = await consumedBy(octokit, found));
+      }
     }
-    const consumed = files.filter(
-      (f) =>
-        f.status === "removed" &&
-        CHANGESET.test(f.filename) &&
-        f.filename.split("/").at(-1)?.toLowerCase() !== "readme.md",
-    );
     // pull request -> the released packages it's credited for
     const credited = new Map<number, Set<ReleasedPackage>>();
     const credit = (pr: number, r: ReleasedPackage) => {
@@ -133,7 +133,7 @@ export async function commentReleasedPrs({
     for (const file of parent ? consumed : []) {
       // One changeset that can't be traced costs only its own attribution.
       try {
-        const text = await readAt(octokit, file.filename, parent);
+        const text = await readAt(octokit, file.filename, parent!);
         const named = released.filter((r) => namesPackage(text, r.name));
         if (named.length === 0) continue;
         const pr = await pullRequestThatAdded(octokit, file.filename, parent!);
@@ -146,7 +146,7 @@ export async function commentReleasedPrs({
       }
     }
 
-    const marker = `<!-- shiprig-action:released ${sha} -->`;
+    const marker = `<!-- shiprig-action:released ${releaseSha} -->`;
     const commented: number[] = [];
     for (const [pr, packages] of [...credited].sort((a, b) => a[0] - b[0])) {
       try {
@@ -175,6 +175,91 @@ export async function commentReleasedPrs({
     );
     return [];
   }
+}
+
+// The changesets the commit at `sha` removed, and its first parent. Its
+// files come a page at a time; a release in a big monorepo can remove more
+// changesets than fit on one.
+async function consumedBy(
+  octokit: CommentOctokit,
+  sha: string,
+): Promise<{
+  parent: string | undefined;
+  consumed: { filename: string; status?: string }[];
+}> {
+  let parent: string | undefined;
+  const files: { filename: string; status?: string }[] = [];
+  for (let page = 1; ; page++) {
+    const { data } = await octokit.rest.repos.getCommit({
+      ...context.repo,
+      ref: sha,
+      per_page: 100,
+      page,
+    });
+    parent ??= data.parents[0]?.sha;
+    files.push(...(data.files ?? []));
+    if ((data.files ?? []).length < 100) break;
+  }
+  const consumed = files.filter(
+    (f) =>
+      f.status === "removed" &&
+      CHANGESET.test(f.filename) &&
+      f.filename.split("/").at(-1)?.toLowerCase() !== "readme.md",
+  );
+  return { parent, consumed };
+}
+
+// How far back from the run's commit the release commit is looked for: the
+// commits that touched a released package's changelog since its release.
+const RELEASE_LOOKBACK = 30;
+
+// The commit that added a released version's changelog entry, up to `sha`:
+// walking the changelog's commits newest first, the last one that still has
+// the entry. Undefined when no released package says where its changelog is,
+// or none can be traced within RELEASE_LOOKBACK commits.
+async function releaseCommit(
+  octokit: CommentOctokit,
+  sha: string,
+  released: ReleasedPackage[],
+): Promise<string | undefined> {
+  for (const r of released) {
+    if (!r.changelog) continue;
+    const { path, section } = r.changelog;
+    try {
+      const { data: commits } = await octokit.rest.repos.listCommits({
+        ...context.repo,
+        path,
+        sha,
+        per_page: RELEASE_LOOKBACK,
+        page: 1,
+      });
+      let newest: string | undefined;
+      let ended = commits.length < RELEASE_LOOKBACK;
+      for (const commit of commits) {
+        let text: string | undefined;
+        try {
+          text = changelogSection(
+            await readAt(octokit, path, commit.sha),
+            section,
+          );
+        } catch {
+          text = undefined; // not there yet
+        }
+        if (text !== undefined && getChangelogEntry(text, r.version).found) {
+          newest = commit.sha;
+        } else {
+          ended = true;
+          break;
+        }
+      }
+      if (ended && newest !== undefined) return newest;
+    } catch (err) {
+      core.warning(
+        `Couldn't find the commit that released ${r.name}@${r.version}: ${(err as Error).message}`,
+      );
+    }
+  }
+  return undefined;
 }
 
 export function commentBody(

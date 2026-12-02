@@ -534,6 +534,169 @@ describe("releases from commits (no changesets consumed)", () => {
   });
 });
 
+// The version PR merged at "release", and the run started on "later", a
+// commit after it that removed no changesets. The changelog's own commits,
+// newest first, are `changelogCommits`, each with its text.
+function laterRunGitHub(changelogCommits: [string, string][]) {
+  const CHANGELOG = "packages/widgets/CHANGELOG.md";
+  const created: { pr: number; body: string }[] = [];
+  const getCommit = vi.fn(async ({ ref }: { ref: string }) => ({
+    data: {
+      parents: [{ sha: `parent-of-${ref}` }],
+      files:
+        ref === "release"
+          ? [
+              { filename: CHANGELOG, status: "modified" },
+              { filename: ".changeset/brave-owls.md", status: "removed" },
+            ]
+          : [{ filename: "src/fix.ts", status: "modified" }],
+    },
+  }));
+  const octokit: CommentOctokit = {
+    rest: {
+      repos: {
+        getCommit,
+        getContent: async ({ path, ref }) => {
+          let text: string | undefined;
+          if (path === CHANGELOG) {
+            text = changelogCommits.find(([sha]) => sha === ref)?.[1];
+          } else if (ref === "parent-of-release") {
+            text = cs('"widgets": minor');
+          }
+          if (text === undefined) throw new Error("Not Found");
+          return { data: { content: Buffer.from(text).toString("base64") } };
+        },
+        listCommits: async ({ path, per_page }) => ({
+          data:
+            path === CHANGELOG
+              ? changelogCommits.slice(0, per_page).map(([sha]) => ({ sha }))
+              : [{ sha: "add-of-brave-owls" }],
+        }),
+        listPullRequestsAssociatedWithCommit: async ({ commit_sha }) => ({
+          data:
+            commit_sha === "add-of-brave-owls"
+              ? [{ number: 42, merged_at: "2026-09-23T00:00:00Z" }]
+              : [],
+        }),
+      },
+      issues: {
+        listComments: async () => ({ data: [] }),
+        createComment: async ({ issue_number, body }) => {
+          created.push({ pr: issue_number, body });
+          return {};
+        },
+      },
+    },
+  };
+  const released = {
+    name: "widgets",
+    version: "1.2.0",
+    tag: "v1.2.0",
+    changelog: { path: CHANGELOG },
+  };
+  return { octokit, created, getCommit, released };
+}
+
+describe("a run on a later commit than the release (started by hand)", () => {
+  it("reads the commit that added the version's changelog entry", async () => {
+    const { octokit, created, released } = laterRunGitHub([
+      ["typo-fix", "# widgets\n\n## 1.2.0\n\n- A feature (fixed typo)\n"],
+      ["release", "# widgets\n\n## 1.2.0\n\n- A feature\n"],
+      ["older", "# widgets\n\n## 1.1.0\n\n- Older\n"],
+    ]);
+
+    const commented = await commentReleasedPrs({
+      octokit,
+      sha: "later",
+      released: [released],
+      serverUrl: SERVER,
+    });
+
+    expect(commented).toEqual([42]);
+    expect(created[0].body).toContain("widgets@1.2.0");
+    expect(created[0].body).toContain(
+      "<!-- shiprig-action:released release -->",
+    );
+  });
+
+  it("finds the entry in the package's section of a shared changelog", async () => {
+    const { octokit, created, released } = laterRunGitHub([
+      ["release", "# Lib\n\n## 1.2.0\n\n- Lib\n\n# Widgets\n\n## 1.2.0\n"],
+      // Lib was at 1.2.0 already; Widgets wasn't.
+      ["older", "# Lib\n\n## 1.2.0\n\n- Lib\n\n# Widgets\n\n## 1.1.0\n"],
+    ]);
+
+    await commentReleasedPrs({
+      octokit,
+      sha: "later",
+      released: [
+        {
+          ...released,
+          changelog: { ...released.changelog, section: "Widgets" },
+        },
+      ],
+      serverUrl: SERVER,
+    });
+
+    expect(created.map((c) => c.pr)).toEqual([42]);
+  });
+
+  it("doesn't credit an older release when no commit added this version", async () => {
+    const { octokit, created, getCommit, released } = laterRunGitHub([
+      ["older", "# widgets\n\n## 1.1.0\n\n- Older\n"],
+      ["release", "# widgets\n\n## 1.0.0\n"],
+    ]);
+
+    const commented = await commentReleasedPrs({
+      octokit,
+      sha: "later",
+      released: [released],
+      serverUrl: SERVER,
+    });
+
+    expect(commented).toEqual([]);
+    expect(created).toHaveLength(0);
+    expect(getCommit).not.toHaveBeenCalledWith(
+      expect.objectContaining({ ref: "release" }),
+    );
+  });
+
+  it("gives up when every commit it can look at has the entry", async () => {
+    const { octokit, created, released } = laterRunGitHub([
+      ...Array.from({ length: 30 }, (_, i): [string, string] => [
+        `edit-${i}`,
+        "## 1.2.0\n",
+      ]),
+      ["release", "## 1.2.0\n"],
+    ]);
+
+    await commentReleasedPrs({
+      octokit,
+      sha: "later",
+      released: [released],
+      serverUrl: SERVER,
+    });
+
+    expect(created).toHaveLength(0);
+  });
+
+  it("reads the run's own commit when it consumed the changesets", async () => {
+    const { octokit, created, getCommit, released } = laterRunGitHub([
+      ["release", "## 1.2.0\n"],
+    ]);
+
+    await commentReleasedPrs({
+      octokit,
+      sha: "release",
+      released: [released],
+      serverUrl: SERVER,
+    });
+
+    expect(created.map((c) => c.pr)).toEqual([42]);
+    expect(getCommit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("referencesIn", () => {
   it("finds this repository's pull request links and both commit forms", () => {
     const refs = referencesIn(
