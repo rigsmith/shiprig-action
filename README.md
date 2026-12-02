@@ -28,7 +28,7 @@ release from conventional commits instead of, or as well as, changeset files.
   1.27.0 and later; with an older shiprig the action creates one release per
   package itself, and warns. Running without a shiprig config, and the
   `shiprig-config` input, need shiprig 1.30.0 or later. NuGet trusted publishing with `nuget-user`
-  needs shiprig 1.31.0 (see [nuget.org](#nuget)).
+  needs shiprig 1.30.1 (see [nuget.org](#nuget)).
 - A shiprig config is optional. shiprig reads one from `.changeset/config.json`
   or anywhere else it looks (a root `changerig.json`, or a `changeset` key in
   `shiprig.jsonc` or `.rig.json`), or the workflow can pass the settings (see
@@ -84,7 +84,7 @@ jobs:
           node-version: 24
 
       - name: Install shiprig
-        run: npm install -g @rigsmith/shiprig@1.31.0
+        run: npm install -g @rigsmith/shiprig@1.30.1
 
       - uses: rigsmith/shiprig-action@v0
         with:
@@ -119,7 +119,7 @@ one. Set it up once:
   sets it as `NUGET_USER` for shiprig. You can set `NUGET_USER` in the step's
   `env` instead; an empty `nuget-user` leaves that one alone, and a
   `dotnet.user` in `.changeset/config.json` wins over both.
-- Give the job `id-token: write`, and use shiprig 1.31.0 or later.
+- Give the job `id-token: write`, and use shiprig 1.30.1 or later.
 
 With no `dotnet.packageSource`, packages are pushed to nuget.org's v3 URL,
 `https://api.nuget.org/v3/index.json`; set `packageSource` only for another
@@ -484,14 +484,14 @@ runs the shiprig it was tested with.
 - **npm** (any runner with Node; published with provenance):
 
   ```yaml
-  - run: npm install -g @rigsmith/shiprig@1.31.0
+  - run: npm install -g @rigsmith/shiprig@1.30.1
   ```
 
 - **The install script** (Linux and macOS runners):
 
   ```yaml
   - run: |
-      curl -fsSL https://rigsmith.sh | RIGSMITH_VERSION=v1.31.0 sh -s shiprig
+      curl -fsSL https://rigsmith.sh | RIGSMITH_VERSION=v1.30.1 sh -s shiprig
       echo "$HOME/.local/bin" >> "$GITHUB_PATH"
   ```
 
@@ -568,7 +568,7 @@ message change: `chore: release 1.2.0` rather than `Version Packages`. Set
 | `release-notes-fallback` | What a GitHub release does when its package's CHANGELOG has no entry for the version. `error` (the default): the run fails before the publish script runs, naming each package, so nothing is published. `generate`: the release gets notes GitHub generates from the merged pull requests. `skip`: no release is created. Either of the last two warns instead of failing. Can also be set as `releaseNotesFallback` in `shiprig-action.jsonc`; this input wins over the file.                                                                             |
 | `dry-run`                | Rehearse the run without changing anything. The version path runs `shiprig version --dry-run` and logs the version PR it would open or update; the publish path checks changelog entries, runs `shiprig publish --dry-run` and logs the tags and releases it would create. Nothing is committed, pushed, tagged, published or released, and no PR is opened, updated or closed. A custom `version-script` or `publish-script` isn't run, since the action can't know it honors a dry-run flag; shiprig's own dry run stands in for it. Defaults to `false`. |
 | `push-with-git-cli`      | Whether to use the Git CLI instead of the GitHub API to push release commits and tags. Defaults to `false`. When using the GitHub API, commits and tags are signed using GitHub's GPG key and attributed to the user or app that owns the `github-token`. Can also be set as `pushWithGitCli` in `shiprig-action.jsonc`; this input wins over the file.                                                                                                                                                                                                     |
-| `nuget-user`             | The nuget.org account (user or organization) that owns your .NET packages, for NuGet trusted publishing. The action sets it as `NUGET_USER` for shiprig, which then trades the job's OIDC token for a short-lived NuGet API key when a .NET package is due to publish (needs `id-token: write` and shiprig 1.31.0 or later). Defaults to a `NUGET_USER` the workflow sets; empty leaves that one alone.                                                                                                                                                     |
+| `nuget-user`             | The nuget.org account (user or organization) that owns your .NET packages, for NuGet trusted publishing. The action sets it as `NUGET_USER` for shiprig, which then trades the job's OIDC token for a short-lived NuGet API key when a .NET package is due to publish (needs `id-token: write` and shiprig 1.30.1 or later). Defaults to a `NUGET_USER` the workflow sets; empty leaves that one alone.                                                                                                                                                     |
 | `cwd`                    | The working directory to run shiprig in. Defaults to the root of the repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `shiprig-config`         | shiprig settings for this run, in place of config files in the repository: JSON or YAML shaped like a unified `shiprig.jsonc` (release settings at the top level, changeset settings under `changeset`). Passed to shiprig as SHIPRIG_CONFIG, so custom scripts see them too. Either half beside a repository config of the same kind is an error. Without either, shiprig runs on its defaults. Needs shiprig 1.30.0 or later.                                                                                                                             |
 
