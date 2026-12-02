@@ -176,7 +176,10 @@ default changelog references none. Re-runs don't comment twice, and a comment th
 release has already gone out. The changesets are read from the version PR's
 merge commit. A run on a later commit (one started by hand after the merge's
 own run failed, say) reads the commit that added the released version's
-changelog entry instead, so it comments the same way. It needs Pull requests (write) on the token, as
+changelog entry instead, so it comments the same way; a package that commit's
+changesets don't name is credited from its changelog section, as a release
+from commits is. A pull request that already has a "released in" comment for
+the same package versions isn't commented on again, whichever run posted it. It needs Pull requests (write) on the token, as
 the workflow above has. Turn it off with `comment-released-prs: false` (or
 `commentReleasedPrs` in `shiprig-action.jsonc`).
 

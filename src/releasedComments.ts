@@ -44,6 +44,7 @@ export type CommentOctokit = {
         repo: string;
         path: string;
         ref: string;
+        mediaType?: { format: string };
       }): Promise<{ data: unknown }>;
       listCommits(p: {
         owner: string;
@@ -119,17 +120,6 @@ export async function commentReleasedPrs({
       set.add(r);
       credited.set(pr, set);
     };
-    if (!parent || consumed.length === 0) {
-      // A release from conventional commits consumes no changesets; its
-      // pull requests are the ones its changelog sections reference.
-      await creditFromNotes(octokit, released, credit);
-      if (credited.size === 0) {
-        core.info(
-          "No changesets were consumed and the changelog references no pull requests or commits, so there are none to comment on.",
-        );
-        return [];
-      }
-    }
     for (const file of parent ? consumed : []) {
       // One changeset that can't be traced costs only its own attribution.
       try {
@@ -145,16 +135,38 @@ export async function commentReleasedPrs({
         );
       }
     }
+    // When the run's own commit consumed nothing (a release from conventional
+    // commits, or a run on a later commit), a package no changeset of the
+    // release commit credited gets the pull requests its changelog section
+    // references: in a run on a later commit, it may have been released from
+    // another commit than the one read above.
+    if (!parent || releaseSha !== sha || consumed.length === 0) {
+      const done = new Set([...credited.values()].flatMap((set) => [...set]));
+      const rest = released.filter((r) => !done.has(r));
+      if (rest.length > 0) await creditFromNotes(octokit, rest, credit);
+    }
+    if (credited.size === 0) {
+      core.info(
+        consumed.length === 0
+          ? "No changesets were consumed and the changelog references no pull requests or commits, so there are none to comment on."
+          : "No consumed changeset named a released package, so there are none to comment on.",
+      );
+      return [];
+    }
 
-    const marker = `<!-- shiprig-action:released ${releaseSha} -->`;
     const commented: number[] = [];
     for (const [pr, packages] of [...credited].sort((a, b) => a[0] - b[0])) {
       try {
-        if (await hasComment(octokit, pr, marker)) continue;
+        const versions = [...packages].map((p) => `${p.name}@${p.version}`);
+        if (await hasComment(octokit, pr, releaseSha, versions)) continue;
         await octokit.rest.issues.createComment({
           ...repo,
           issue_number: pr,
-          body: commentBody([...packages], serverUrl, marker),
+          body: commentBody(
+            [...packages],
+            serverUrl,
+            releasedMarker(releaseSha, versions),
+          ),
         });
         commented.push(pr);
       } catch (err) {
@@ -239,7 +251,7 @@ async function releaseCommit(
         let text: string | undefined;
         try {
           text = changelogSection(
-            await readAt(octokit, path, commit.sha),
+            await readRawAt(octokit, path, commit.sha),
             section,
           );
         } catch (err) {
@@ -309,12 +321,48 @@ export function namesPackage(changeset: string, name: string): boolean {
   return bare.test(match[1]);
 }
 
-// Whether any comment on the pull request carries the marker, on any page: a
-// busy pull request can have more than one page of comments before this one.
+const MARKER = "shiprig-action:released";
+
+/**
+ * The hidden marker on a "released in" comment: the release commit, then the
+ * package versions it names, sorted (`<!-- shiprig-action:released <sha>
+ * a@1.0.0 b@2.0.0 -->`). Older comments carry the commit alone.
+ */
+export function releasedMarker(sha: string, versions: string[]): string {
+  return `<!-- ${MARKER} ${[sha, ...[...versions].sort()].join(" ")} -->`;
+}
+
+/**
+ * Whether a comment already says these package versions were released: it is
+ * marked for the same release commit, or it is a "released in" comment that
+ * names every one of them, whichever commit it was marked with. The merge's
+ * own run and a later run can read the release from different commits (the
+ * merge, or the version commit under it), so the commit alone can't tell.
+ */
+export function alreadyReleasedIn(
+  body: string,
+  sha: string,
+  versions: string[],
+): boolean {
+  const marker = new RegExp(`<!-- ${MARKER} (\\S+)((?: \\S+)*) -->`).exec(body);
+  if (!marker) return false;
+  if (marker[1] === sha) return true;
+  // The marker's list, and the bullet lines older comments only have.
+  const named = new Set([
+    ...marker[2].split(" ").filter(Boolean),
+    ...[...body.matchAll(/^- \[`([^`]+)`\]\(/gm)].map((m) => m[1]),
+  ]);
+  return versions.every((v) => named.has(v));
+}
+
+// Whether any comment on the pull request already announces these versions,
+// on any page: a busy pull request can have more than one page of comments
+// before this one.
 async function hasComment(
   octokit: CommentOctokit,
   pr: number,
-  marker: string,
+  sha: string,
+  versions: string[],
 ): Promise<boolean> {
   for (let page = 1; ; page++) {
     const { data } = await octokit.rest.issues.listComments({
@@ -323,7 +371,9 @@ async function hasComment(
       per_page: 100,
       page,
     });
-    if (data.some((c) => c.body?.includes(marker))) return true;
+    if (data.some((c) => alreadyReleasedIn(c.body ?? "", sha, versions))) {
+      return true;
+    }
     if (data.length < 100) return false;
   }
 }
@@ -340,6 +390,22 @@ async function readAt(
   });
   const content = (data as { content?: string }).content;
   return content ? Buffer.from(content, "base64").toString("utf8") : "";
+}
+
+// A file's text as the raw media type returns it, which, unlike the base64
+// `content`, also works for a file over 1 MB (a long-lived changelog).
+async function readRawAt(
+  octokit: CommentOctokit,
+  path: string,
+  ref: string,
+): Promise<string> {
+  const { data } = await octokit.rest.repos.getContent({
+    ...context.repo,
+    path,
+    ref,
+    mediaType: { format: "raw" },
+  });
+  return typeof data === "string" ? data : "";
 }
 
 // The merged pull request that added `path`: the oldest commit touching it up
